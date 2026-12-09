@@ -3,752 +3,618 @@ import os
 import re
 import json
 import random
+import hashlib
 import requests
-
-from datetime import datetime
-from zoneinfo import ZoneInfo
 from groq import Groq
 
-
-# ============================================================
-# 一、网站配置
-# ============================================================
+# ==================================================
+# 网站配置
+# ==================================================
 
 SITE_NAME = "数码前沿"
 SITE_DOMAIN = "womdtb.cn"
 
 API_URL = "https://womdtb.cn/api/article.php"
 
-# GitHub Secrets
 GROQ_API_KEY = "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"
 API_KEY = "123456lll"
 
 MODEL = "openai/gpt-oss-120b"
 
-# True：自动发布
-# False：只生成，不发布
 AUTO_PUBLISH = True
-
-API_TIMEOUT = 60
 
 HISTORY_FILE = "womdtb_history.json"
 
-CHINA_TZ = ZoneInfo("Asia/Shanghai")
+AUTHOR = "数码前沿编辑部"
+SOURCE = "数码前沿"
 
-
-# ============================================================
-# 二、AI 客户端
-# ============================================================
+# ==================================================
+# 初始化
+# ==================================================
 
 if not GROQ_API_KEY:
-    raise RuntimeError("没有找到 GROQ_API_KEY，请检查 GitHub Secrets。")
+    raise RuntimeError("缺少 GROQ_API_KEY 环境变量")
 
-if AUTO_PUBLISH and not API_KEY:
-    raise RuntimeError("没有找到 ARTICLE_API_KEY，请检查 GitHub Secrets。")
+if not API_KEY:
+    raise RuntimeError("缺少 ARTICLE_API_KEY 环境变量")
 
 client = Groq(api_key=GROQ_API_KEY)
 
-
-# ============================================================
-# 三、TAG 标签库
-# ============================================================
-
-tag_library = [
-    "数码科技",
-    "电脑硬件",
-    "手机数码",
-    "科技资讯",
-    "软件应用",
-    "操作系统",
-    "Windows教程",
-    "苹果设备",
-    "安卓手机",
-    "处理器",
-    "显卡",
-    "主板",
-    "内存",
-    "固态硬盘",
-    "电脑装机",
-    "外设产品",
-    "网络技术",
-    "路由器",
-    "智能设备",
-    "数码评测",
-    "选购指南",
-    "系统优化",
-    "办公软件",
-    "实用工具",
-    "科技创新",
-    "移动互联网",
-    "人工智能",
-    "消费电子",
-    "硬件知识",
-    "电脑技巧"
-]
-
-
-# ============================================================
-# 四、选题方向
-# ============================================================
-
-topic_directions = [
-    "电脑硬件与装机：处理器、显卡、主板、内存、固态硬盘、散热、电源和电脑配置",
-    "手机与移动数码：手机使用体验、系统功能、影像、续航、屏幕、平板和智能穿戴",
-    "软件应用与效率工具：常用软件、办公工具、文件管理、浏览器和实用软件技巧",
-    "操作系统与电脑教程：Windows、macOS、Linux 设置、维护、故障排查和使用方法",
-    "网络与智能设备：家庭网络、Wi-Fi、路由器、NAS、蓝牙和智能家居",
-    "数码产品选购：不同预算、使用场景下的配置思路、参数理解和选购注意事项",
-    "科技原理与知识：硬件技术、接口协议、存储技术、显示技术和通信技术",
-    "数码维护与故障处理：电脑变慢、存储空间不足、网络异常、设备连接和常见故障",
-    "电脑使用技巧：系统快捷操作、文件整理、桌面管理、性能优化和日常维护",
-    "消费电子发展：智能手机、笔记本电脑、平板电脑和智能设备的技术变化"
-]
-
-
-# ============================================================
-# 五、文章切入角度
-# ============================================================
-
-angles = [
-    "从普通用户实际使用场景切入，解释问题和解决办法",
-    "从技术原理切入，用通俗语言解释关键知识",
-    "围绕常见误区展开，说明容易忽略的细节",
-    "从选购决策切入，比较不同方案适合的人群和场景",
-    "从实际操作流程切入，给出清晰、可执行的步骤",
-    "从性能、体验和成本之间的取舍切入",
-    "从日常使用中容易遇到的问题展开分析",
-    "从产品技术变化对普通用户的影响展开"
-]
-
-
-# ============================================================
-# 六、文章写作风格
-# ============================================================
-
-styles = [
-    "实用教程型：问题引入、原因分析、操作步骤、注意事项、总结",
-    "知识科普型：现象引入、基础原理、关键差异、应用场景、总结",
-    "选购分析型：需求分析、核心参数、方案比较、适用人群、建议",
-    "经验分享型：使用场景、遇到的问题、处理过程、经验总结",
-    "技术观察型：背景介绍、技术变化、实际影响、发展方向、总结",
-    "问题解答型：提出问题、分析原因、解决方法、补充说明"
-]
-
-
-# ============================================================
-# 七、开篇方式
-# ============================================================
-
-openings = [
-    "从一个用户经常遇到的具体问题开篇",
-    "从一个容易被忽略的数码细节开篇",
-    "先提出一个常见疑问，再逐步解释",
-    "从实际使用场景切入，不写空泛的行业套话",
-    "先说明读者能从本文解决什么问题",
-    "从一个常见的错误操作或使用误区开篇"
-]
-
-
-# ============================================================
-# 八、历史记录
-# ============================================================
+# ==================================================
+# 历史记录
+# ==================================================
 
 def load_history():
-
     if not os.path.exists(HISTORY_FILE):
-        return {
-            "titles": [],
-            "topics": []
-        }
+        return {"titles": []}
 
     try:
-
-        with open(
-            HISTORY_FILE,
-            "r",
-            encoding="utf-8"
-        ) as f:
-
+        with open(HISTORY_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
 
         if not isinstance(data, dict):
-            return {
-                "titles": [],
-                "topics": []
-            }
+            return {"titles": []}
 
-        data.setdefault("titles", [])
-        data.setdefault("topics", [])
+        if "titles" not in data:
+            data["titles"] = []
 
         return data
 
     except Exception:
-
-        return {
-            "titles": [],
-            "topics": []
-        }
+        return {"titles": []}
 
 
 def save_history(history):
-
     temp_file = HISTORY_FILE + ".tmp"
 
-    with open(
-        temp_file,
-        "w",
-        encoding="utf-8"
-    ) as f:
+    with open(temp_file, "w", encoding="utf-8") as f:
+        json.dump(history, f, ensure_ascii=False, indent=2)
 
-        json.dump(
-            history,
-            f,
-            ensure_ascii=False,
-            indent=2
-        )
-
-    os.replace(
-        temp_file,
-        HISTORY_FILE
-    )
+    os.replace(temp_file, HISTORY_FILE)
 
 
-# ============================================================
-# 九、标题重复检查
-# ============================================================
+# ==================================================
+# 数码科技主题库
+# ==================================================
 
-def title_exists(title, history):
+TOPICS = [
+    "人工智能技术的发展与实际应用",
+    "AI大模型给普通用户带来的变化",
+    "人工智能如何改变办公方式",
+    "AI智能助手的未来发展趋势",
+    "人工智能在教育领域的应用",
+    "人工智能在医疗行业的应用",
+    "AI编程工具的发展与应用",
+    "本地部署大语言模型的优势",
+    "开源人工智能模型的发展",
+    "人工智能生成内容的技术变化",
 
-    title_clean = re.sub(
-        r"\s+",
-        "",
-        str(title)
-    ).lower()
+    "Windows系统使用技巧",
+    "Windows系统常见问题解决方法",
+    "Windows系统性能优化方法",
+    "Windows系统更新需要注意的问题",
+    "Windows电脑运行缓慢的原因",
+    "Windows系统安全设置技巧",
+    "Windows电脑磁盘空间清理方法",
+    "Windows系统驱动管理技巧",
+    "Windows电脑开机速度优化",
+    "Windows系统实用快捷键",
 
-    for old_title in history.get("titles", []):
+    "Linux系统入门与日常使用",
+    "Linux服务器安全配置",
+    "Linux系统常用命令介绍",
+    "Linux服务器运行维护技巧",
+    "Linux系统与Windows系统的区别",
+    "Ubuntu系统使用经验",
+    "Debian服务器管理技巧",
+    "Linux系统软件安装方法",
 
-        old_clean = re.sub(
-            r"\s+",
-            "",
-            str(old_title)
-        ).lower()
+    "智能手机处理器发展趋势",
+    "手机运行内存对使用体验的影响",
+    "手机存储空间不足的解决方法",
+    "手机电池续航能力影响因素",
+    "手机系统更新是否值得安装",
+    "安卓手机实用功能介绍",
+    "手机拍照技术的发展",
+    "智能手机屏幕技术变化",
+    "手机散热技术的发展",
+    "手机日常保养技巧",
 
-        if title_clean == old_clean:
-            return True
+    "电脑CPU性能与选购知识",
+    "显卡性能对游戏体验的影响",
+    "电脑内存容量如何选择",
+    "固态硬盘与机械硬盘的区别",
+    "电脑电源选购需要注意什么",
+    "笔记本电脑选购指南",
+    "台式电脑配置搭配技巧",
+    "电脑散热系统如何选择",
+    "电脑硬件升级注意事项",
+    "电脑性能测试方法",
 
-        if len(title_clean) >= 12 and len(old_clean) >= 12:
+    "家庭网络速度优化方法",
+    "路由器选购需要注意的问题",
+    "WiFi信号不稳定的原因",
+    "无线网络安全设置技巧",
+    "千兆网络和百兆网络的区别",
+    "家庭网络设备如何布局",
+    "DNS设置对网络访问的影响",
+    "网络延迟过高的解决方法",
+    "宽带网络常见故障排查",
+    "家庭网络安全防护技巧",
 
-            if (
-                title_clean in old_clean
-                or old_clean in title_clean
-            ):
-                return True
+    "浏览器安全与隐私保护",
+    "浏览器插件的实用功能",
+    "网页加载速度优化方法",
+    "网站访问异常的常见原因",
+    "云存储服务的发展趋势",
+    "数据备份的重要性",
+    "个人电脑数据安全保护",
+    "文件管理软件使用技巧",
+    "办公软件效率提升方法",
+    "PDF文件处理实用技巧",
 
-    return False
+    "软件开发行业的发展变化",
+    "Python语言在自动化中的应用",
+    "PHP网站开发技术介绍",
+    "JavaScript前端技术发展",
+    "HTML5网页开发实用技巧",
+    "数据库性能优化基础",
+    "MySQL数据库常见问题",
+    "网站服务器配置与维护",
+    "网站访问速度优化方法",
+    "网站安全防护基础知识",
+
+    "云计算技术的发展趋势",
+    "云服务器与传统服务器的区别",
+    "虚拟化技术的应用场景",
+    "Docker容器技术入门",
+    "网络安全技术发展趋势",
+    "个人信息保护的重要性",
+    "数据中心基础设施发展",
+    "边缘计算技术应用",
+    "物联网设备发展趋势",
+    "智能家居技术发展",
+
+    "机械键盘选购知识",
+    "电脑显示器参数如何选择",
+    "无线鼠标使用体验分析",
+    "移动硬盘选购注意事项",
+    "NAS网络存储设备介绍",
+    "家庭打印设备选购指南",
+    "电脑摄像头使用技巧",
+    "蓝牙耳机技术发展",
+    "智能手表功能发展",
+    "移动电源选购注意事项",
+
+    "普通用户如何选择电脑",
+    "新手购买笔记本电脑需要注意什么",
+    "旧电脑是否值得升级",
+    "电脑日常维护有哪些技巧",
+    "手机和电脑如何高效协同",
+    "数字设备如何保护个人隐私",
+    "科技产品更新换代的趋势",
+    "数码设备使用寿命如何延长",
+    "科技行业未来发展方向",
+    "数字化生活正在发生哪些变化"
+]
+
+# ==================================================
+# TAG 标签库
+# ==================================================
+
+TAG_LIBRARY = [
+    "数码科技",
+    "科技资讯",
+    "人工智能",
+    "AI技术",
+    "电脑知识",
+    "手机技巧",
+    "软件应用",
+    "Windows",
+    "Linux",
+    "网络技术",
+    "互联网",
+    "电脑硬件",
+    "智能设备",
+    "科技发展",
+    "系统优化",
+    "网络安全",
+    "云计算",
+    "软件开发",
+    "硬件评测",
+    "使用技巧",
+    "技术分享",
+    "数码产品",
+    "办公技巧",
+    "服务器技术",
+    "数据安全"
+]
 
 
-# ============================================================
-# 十、随机选择选题
-# ============================================================
+# ==================================================
+# 随机文章风格
+# ==================================================
+
+ARTICLE_STYLES = [
+    "采用科技资讯分析风格，从行业变化和技术趋势展开。",
+    "采用实用经验分享风格，重点介绍实际使用场景。",
+    "采用技术科普风格，用普通用户容易理解的语言解释原理。",
+    "采用问题分析风格，从常见问题出发逐步展开。",
+    "采用深度观察风格，分析技术变化背后的原因。",
+    "采用使用指南风格，提供清晰、实用的操作建议。",
+    "采用对比分析风格，介绍不同技术或产品之间的差异。",
+    "采用行业观察风格，分析相关领域的发展方向。",
+    "采用知识讲解风格，介绍技术原理和应用价值。",
+    "采用经验总结风格，归纳常见误区和注意事项。"
+]
+
+
+ARTICLE_STRUCTURES = [
+    "使用自然段落展开，适当设置小标题。",
+    "采用引言、问题分析、解决思路、总结的结构。",
+    "采用多个小标题分段讲解，不要使用固定模板。",
+    "从实际应用场景切入，再逐步介绍相关技术。",
+    "先介绍背景，再分析问题，最后给出实用建议。",
+    "围绕核心主题展开，穿插具体例子和使用场景。",
+    "采用知识点逐层展开的方式，保持内容连贯。",
+    "从技术发展、实际应用和未来趋势三个方面展开。"
+]
+
+
+# ==================================================
+# 随机选择主题
+# ==================================================
 
 def choose_topic(history):
+    used_topics = history.get("topics", [])
 
-    recent_topics = [
-        item.get("topic", "")
-        for item in history.get("topics", [])[-12:]
-        if isinstance(item, dict)
+    available = [
+        topic for topic in TOPICS
+        if topic not in used_topics
     ]
 
-    candidates = [
-        topic
-        for topic in topic_directions
-        if topic not in recent_topics
-    ]
+    if not available:
+        history["topics"] = []
+        available = TOPICS[:]
 
-    if not candidates:
-        candidates = topic_directions[:]
+    topic = random.choice(available)
 
-    return random.choice(candidates)
+    history.setdefault("topics", []).append(topic)
+
+    # 只保留最近使用的100个主题
+    history["topics"] = history["topics"][-100:]
+
+    return topic
 
 
-# ============================================================
-# 十一、解析 AI JSON
-# ============================================================
+# ==================================================
+# AI生成文章
+# ==================================================
 
-def parse_json_response(raw_text):
+def generate_article(topic, history):
 
-    text = (raw_text or "").strip()
+    used_titles = history.get("titles", [])[-100:]
 
-    text = re.sub(
-        r"^```(?:json)?\s*",
-        "",
-        text,
-        flags=re.IGNORECASE
+    style = random.choice(ARTICLE_STYLES)
+    structure = random.choice(ARTICLE_STRUCTURES)
+
+    min_length = random.randint(1200, 1600)
+    max_length = random.randint(1800, 2600)
+
+    prompt = f"""
+你是一名专业的数码科技网站编辑，负责为中文科技网站《数码前沿》撰写原创文章。
+
+网站名称：数码前沿
+网站定位：数码科技、人工智能、电脑硬件、手机、软件、互联网、网络技术、操作系统、科技行业。
+
+本次核心主题：
+{topic}
+
+文章写作风格：
+{style}
+
+文章结构要求：
+{structure}
+
+具体要求：
+
+1. 围绕核心主题写作，不要偏离主题。
+2. 文章必须具有实际信息价值，不能只是泛泛而谈。
+3. 使用自然、流畅的中文表达。
+4. 不要使用夸张标题，不要刻意制造焦虑。
+5. 不要编造具体产品参数、测试数据、新闻事件或官方消息。
+6. 不要声称进行了实际上没有进行的测试。
+7. 避免重复表达，同一个观点不要反复解释。
+8. 文章要有清晰的逻辑和合理的段落。
+9. 可以根据内容使用多个小标题，但不要每篇文章都采用完全相同的结构。
+10. 结尾自然总结，不要使用机械化的套话。
+11. 正文建议控制在{min_length}至{max_length}个中文字符左右。
+12. 文章要适合普通互联网用户阅读，同时具备一定专业性。
+13. 不要在文章中提及AI生成、提示词或写作任务。
+14. 不要添加虚构的作者采访、用户评价或调查结果。
+15. 不要输出Markdown代码围栏。
+
+历史文章标题，禁止重复或高度相似：
+{json.dumps(used_titles[-30:], ensure_ascii=False)}
+
+请直接返回JSON对象，格式如下：
+
+{{
+    "title": "文章标题",
+    "description": "文章简介，约80至120字",
+    "keywords": "关键词1,关键词2,关键词3",
+    "content": "完整HTML正文"
+}}
+
+正文HTML要求：
+- 使用<h2>作为主要小标题。
+- 使用<h3>作为必要的次级小标题。
+- 普通段落使用<p>。
+- 必要时可以使用<ul><li>列表。
+- 可以使用<strong>强调重要内容。
+- 不要输出<html>、<head>、<body>标签。
+- 不要添加文章标题，因为标题会单独显示。
+- 不要在正文中添加TAG标签。
+- 不要添加外部链接。
+- 不要添加图片占位符。
+- 不要输出文章简介和关键词。
+- 只返回合法JSON，不要添加任何解释。
+"""
+
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[
+            {
+                "role": "system",
+                "content": "你是一名专业的中文数码科技编辑，擅长撰写原创、准确、有实用价值的科技文章。"
+            },
+            {
+                "role": "user",
+                "content": prompt
+            }
+        ],
+        temperature=0.85,
+        max_completion_tokens=6000
     )
 
-    text = re.sub(
-        r"\s*```$",
-        "",
-        text
-    )
+    result = response.choices[0].message.content.strip()
 
-    start = text.find("{")
-    end = text.rfind("}")
+    # 清理可能出现的Markdown代码围栏
+    result = re.sub(r"^```(?:json)?\s*", "", result)
+    result = re.sub(r"\s*```$", "", result)
 
-    if start == -1 or end == -1 or end <= start:
-        raise ValueError("AI 返回内容中没有找到完整 JSON。")
+    article = json.loads(result)
 
-    data = json.loads(
-        text[start:end + 1]
-    )
-
-    if not isinstance(data, dict):
-        raise ValueError("AI 返回的数据不是 JSON 对象。")
-
-    return data
-
-
-# ============================================================
-# 十二、检查文章
-# ============================================================
-
-def validate_article(article):
-
-    required = [
+    required_fields = [
         "title",
         "description",
         "keywords",
         "content"
     ]
 
-    for key in required:
-
-        if (
-            not isinstance(article.get(key), str)
-            or not article[key].strip()
-        ):
-            raise ValueError(
-                f"文章字段缺失或为空：{key}"
-            )
+    for field in required_fields:
+        if not article.get(field):
+            raise ValueError(f"AI生成文章缺少字段：{field}")
 
     article["title"] = article["title"].strip()
     article["description"] = article["description"].strip()
     article["keywords"] = article["keywords"].strip()
     article["content"] = article["content"].strip()
 
-    if len(article["title"]) > 100:
-        raise ValueError("文章标题超过100个字符。")
-
-    if len(article["description"]) > 500:
-        raise ValueError("文章摘要过长。")
-
-    if len(article["keywords"]) > 500:
-        raise ValueError("文章关键词过长。")
-
-    if len(article["content"]) < 800:
-        raise ValueError("文章正文过短，要求至少800个字符。")
-
     return article
 
 
-# ============================================================
-# 十三、生成文章
-# ============================================================
+# ==================================================
+# 标题重复检查
+# ==================================================
 
-def generate_article(history):
-
-    topic = choose_topic(history)
-
-    angle = random.choice(angles)
-
-    style = random.choice(styles)
-
-    opening = random.choice(openings)
-
-    recent_titles = history.get("titles", [])[-30:]
-
-    recent_titles_text = "\n".join(
-        f"- {title}"
-        for title in recent_titles
-    ) or "暂无历史标题"
-
-    print("\n本次选题：", topic)
-    print("切入角度：", angle)
-    print("文章结构：", style)
-    print("开篇方式：", opening)
-
-    prompt = f"""
-你是「数码前沿」网站的中文数码科技编辑。
-
-网站域名：womdtb.cn
-
-网站定位：
-电脑硬件、手机数码、软件应用、操作系统、
-网络技术、数码产品评测和选购指南。
-
-本次选题方向：
-{topic}
-
-切入角度：
-{angle}
-
-文章风格与结构：
-{style}
-
-开篇方式：
-{opening}
-
-写作要求：
-
-1. 写一篇有实际信息价值的中文原创文章。
-2. 正文建议1200至1800个汉字。
-3. 标题自然明确，符合中文搜索习惯，不要夸张标题党。
-4. 正文使用HTML片段，合理使用：
-   <h2>、<h3>、<p>、<ul>、<ol>、<li>、<strong>。
-5. 内容要有具体解释、实际场景、操作建议或判断依据。
-6. 如果写操作教程，步骤必须清楚。
-7. 涉及系统设置时，不要编造不存在的菜单或选项。
-8. 不要编造产品参数、售价、发布日期、测试数据或官方声明。
-9. 不要声称亲自测试过设备。
-10. 不要写“本文由AI生成”等字样。
-11. 不要加入外部链接、广告、虚构来源。
-12. 不要堆砌关键词。
-13. 不要为了文章长度反复重复相同内容。
-14. 文章必须围绕本次选题展开，不要偏离数码科技领域。
-15. 不要复用下面的历史标题，也不要只替换几个词。
-
-历史标题：
-{recent_titles_text}
-
-只返回合法JSON，不要使用Markdown代码块。
-
-格式：
-
-{{
-  "title": "文章标题",
-  "description": "文章摘要",
-  "keywords": "关键词1,关键词2,关键词3",
-  "content": "完整HTML正文"
-}}
-"""
-
-    for attempt in range(1, 4):
-
-        print(
-            f"\n正在请求 Groq，尝试次数：{attempt}/3"
-        )
-
-        response = client.chat.completions.create(
-
-            model=MODEL,
-
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "你是一名专业、严谨的中文数码科技编辑。"
-                        "严格遵守要求，只返回合法JSON。"
-                    )
-                },
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ],
-
-            temperature=0.85,
-
-            max_completion_tokens=4500
-        )
-
-        raw_text = (
-            response.choices[0].message.content or ""
-        )
-
-        if not raw_text.strip():
-
-            print("AI 返回内容为空，准备重试。")
-
-            continue
-
-        try:
-
-            article = parse_json_response(raw_text)
-
-            article = validate_article(article)
-
-            if title_exists(
-                article["title"],
-                history
-            ):
-
-                print("检测到历史标题重复，重新生成。")
-
-                continue
-
-            article["_topic"] = topic
-            article["_angle"] = angle
-            article["_style"] = style
-
-            print("\n文章生成成功！")
-
-            return article
-
-        except Exception as e:
-
-            print(
-                "文章解析或检查失败：",
-                str(e)
-            )
-
-    raise RuntimeError(
-        "连续三次生成失败，本次停止发布。"
-    )
+def normalize_title(title):
+    return re.sub(r"[\s，。！？、：；,.!?;:'\"“”‘’（）()【】\[\]《》<>]", "", title).lower()
 
 
-# ============================================================
-# 十四、随机生成 TAG
-# ============================================================
+def is_duplicate_title(title, history):
+
+    normalized = normalize_title(title)
+
+    for old_title in history.get("titles", []):
+        old_normalized = normalize_title(old_title)
+
+        if normalized == old_normalized:
+            return True
+
+        if len(normalized) >= 12 and len(old_normalized) >= 12:
+            if normalized in old_normalized or old_normalized in normalized:
+                return True
+
+    return False
+
+
+# ==================================================
+# 随机生成 TAG
+# ==================================================
 
 def generate_tags():
 
     count = random.randint(1, 3)
 
-    tags = random.sample(
-        tag_library,
-        count
+    selected = random.sample(
+        TAG_LIBRARY,
+        min(count, len(TAG_LIBRARY))
     )
 
-    tag_html = '<div class="article-tags">'
-
-    for tag in tags:
-
-        tag_html += (
-            "<span>"
-            + tag
-            + "</span>"
-        )
-
-    tag_html += "</div>"
-
-    return tags, tag_html
+    return selected
 
 
-# ============================================================
-# 十五、生成六位文章编号
-# ============================================================
+# ==================================================
+# 六位随机文章编号
+# ==================================================
 
 def generate_slug():
 
-    return str(
-        random.randint(100000, 999999)
+    return str(random.randint(100000, 999999))
+
+
+# ==================================================
+# 发布文章
+# ==================================================
+
+def publish_article(article, slug, tags):
+
+    # 将TAG作为正文末尾的标签展示
+    tag_html = (
+        '<div class="article-tags">'
+        + "".join(
+            f'<span>{tag}</span>'
+            for tag in tags
+        )
+        + '</div>'
     )
 
-
-# ============================================================
-# 十六、发布文章
-# ============================================================
-
-def publish_article(article):
-
-    tags, tag_html = generate_tags()
-
-    slug = generate_slug()
-
-    content = tag_html + article["content"]
+    content = article["content"] + "\n" + tag_html
 
     payload = {
-
         "title": article["title"],
-
         "slug": slug,
-
         "description": article["description"],
-
-        "keywords": article["keywords"],
-
+        "keywords": article["keywords"][:500],
         "content": content,
-
-        "tags": ",".join(tags),
-
-        "author": SITE_NAME,
-
-        "source": SITE_DOMAIN
+        "tags": ",".join(tags)[:255],
+        "author": AUTHOR,
+        "source": SOURCE
     }
 
     headers = {
-
         "Content-Type": "application/json",
-
         "X-API-Key": API_KEY
     }
 
-    print("\n正在发布文章：", API_URL)
-
     response = requests.post(
-
         API_URL,
-
         json=payload,
-
         headers=headers,
-
-        timeout=API_TIMEOUT
+        timeout=60
     )
+
+    print("接口状态码：", response.status_code)
+    print("接口返回：", response.text)
+
+    response.raise_for_status()
 
     try:
-
         result = response.json()
-
     except ValueError:
+        raise RuntimeError("文章接口返回的不是合法JSON")
 
-        raise RuntimeError(
-            f"接口返回的不是JSON，HTTP状态码：{response.status_code}"
-        )
+    if isinstance(result, dict):
+        if result.get("success") is False:
+            raise RuntimeError(
+                result.get("message", "文章发布失败")
+            )
 
-    if (
-        response.status_code not in (200, 201)
-        or result.get("code") not in (200, 201)
-    ):
+        if result.get("code") not in (None, 0, 200, "200"):
+            raise RuntimeError(
+                result.get("message", "文章发布失败")
+            )
 
-        raise RuntimeError(
-            "文章发布失败："
-            + str(result.get("message", response.text[:500]))
-        )
-
-    data = result.get("data") or {}
-
-    print("\n文章发布成功！")
-
-    print(
-        "文章ID：",
-        data.get("id", "未知")
-    )
-
-    print(
-        "文章编号：",
-        data.get("slug", slug)
-    )
-
-    print(
-        "访问路径：",
-        data.get("url", "未知")
-    )
-
-    print(
-        "TAG：",
-        "、".join(tags)
-    )
-
-    return data
+    return result
 
 
-# ============================================================
-# 十七、显示文章
-# ============================================================
-
-def show_article(article):
-
-    print("\n")
-    print("=" * 60)
-
-    print("数码前沿 - AI文章生成结果")
-
-    print("=" * 60)
-
-    print("\n标题：")
-
-    print(article["title"])
-
-    print("\n摘要：")
-
-    print(article["description"])
-
-    print("\n关键词：")
-
-    print(article["keywords"])
-
-    print("\n正文长度：")
-
-    print(len(article["content"]))
-
-    print("\n文章正文：\n")
-
-    print(article["content"])
-
-    print("\n")
-    print("=" * 60)
-
-
-# ============================================================
-# 十八、主程序
-# ============================================================
+# ==================================================
+# 主程序
+# ==================================================
 
 def main():
 
-    print("=" * 55)
-
-    print(f"{SITE_NAME} 自动文章生成程序")
-
-    print("网站：", SITE_DOMAIN)
-
-    print("模型：", MODEL)
-
-    print("自动发布：", AUTO_PUBLISH)
-
-    print("=" * 55)
+    print("=" * 50)
+    print(f"开始运行：{SITE_NAME}")
+    print(f"网站域名：{SITE_DOMAIN}")
+    print("=" * 50)
 
     history = load_history()
 
-    article = generate_article(history)
+    # 最多尝试5次，避免标题重复
+    article = None
+    topic = None
 
-    show_article(article)
+    for attempt in range(1, 6):
 
-    if AUTO_PUBLISH:
+        print(f"\n第 {attempt} 次生成文章")
 
-        publish_article(article)
+        topic = choose_topic(history)
 
-    else:
+        print("本次主题：", topic)
 
-        print("\n当前为测试模式，没有发布文章。")
+        article = generate_article(topic, history)
 
-    # 发布成功或测试生成成功后保存历史
-    history.setdefault("titles", []).append(
-        article["title"]
+        print("\n生成标题：")
+        print(article["title"])
+
+        print("\n文章简介：")
+        print(article["description"])
+
+        if not is_duplicate_title(article["title"], history):
+            break
+
+        print("检测到重复标题，重新生成……")
+        article = None
+
+    if article is None:
+        raise RuntimeError("连续5次生成重复标题，停止发布")
+
+    # 随机标签
+    tags = generate_tags()
+
+    print("\n文章标签：")
+    print(tags)
+
+    # 六位随机编号
+    slug = generate_slug()
+
+    print("\n文章编号：")
+    print(slug)
+
+    # 测试模式
+    if not AUTO_PUBLISH:
+
+        print("\n当前为测试模式，不发布文章")
+        print(json.dumps(article, ensure_ascii=False, indent=2))
+
+        return
+
+    # 发布文章
+    print("\n开始提交文章……")
+
+    result = publish_article(
+        article,
+        slug,
+        tags
     )
 
-    history.setdefault("topics", []).append({
+    print("\n文章发布成功！")
+    print("文章标题：", article["title"])
+    print("文章编号：", slug)
+    print("文章地址：", f"https://{SITE_DOMAIN}/article/{slug}.html")
 
-        "topic": article.get("_topic", ""),
-
-        "angle": article.get("_angle", ""),
-
-        "style": article.get("_style", ""),
-
-        "time": datetime.now(
-            CHINA_TZ
-        ).strftime("%Y-%m-%d %H:%M:%S")
-    })
-
-    history["titles"] = history["titles"][-300:]
-
-    history["topics"] = history["topics"][-200:]
+    # 只有发布成功后才记录标题
+    history.setdefault("titles", []).append(article["title"])
+    history["titles"] = history["titles"][-200:]
 
     save_history(history)
 
-    print("\n历史记录已保存。")
+    print("\n历史记录已更新")
+    print("=" * 50)
 
-    print("\n程序执行结束。")
 
+# ==================================================
+# 程序入口
+# ==================================================
 
 if __name__ == "__main__":
 
     try:
-
         main()
 
     except Exception as e:
-
-        print("\n程序运行失败：", str(e))
-
+        print("\n程序运行失败：")
+        print(str(e))
         raise
