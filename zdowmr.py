@@ -22,7 +22,7 @@ API_URL = "https://zdowmr.cn/api/article.php"
 # 暂时保留原接口密钥作为本地测试默认值
 API_KEY = os.getenv("ARTICLE_API_KEY", "123456lll")
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_API_KEY = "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"
 
 MODEL = "openai/gpt-oss-120b"
 
