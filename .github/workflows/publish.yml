@@ -36,6 +36,3 @@ jobs:
 
       - name: Run 智域科技
         run: python trvaq.py
-
-      - name: Run 数码前沿
-        run: python womdtb.py
