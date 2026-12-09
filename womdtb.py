@@ -511,7 +511,7 @@ def publish_article(article, slug, tags):
                 result.get("message", "文章发布失败")
             )
 
-        if result.get("code") not in (None, 0, 200, "200"):
+        if result.get("code") not in (None, 0, 200, 201, "200", "201"):
             raise RuntimeError(
                 result.get("message", "文章发布失败")
             )
