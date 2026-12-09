@@ -28,14 +28,14 @@ jobs:
       - name: Run 搜锐网
         run: python srwzy.py
 
-      - name: Run 智域科技
-        run: python trvaq.py
-
       - name: Run 数创建站
         run: python scjutuan.py
 
       - name: Run 职场观察
         run: python zdowmr.py
+
+      - name: Run 智域科技
+        run: python trvaq.py
 
       - name: Run 数码前沿
         run: python womdtb.py
