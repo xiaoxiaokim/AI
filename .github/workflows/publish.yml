@@ -36,3 +36,6 @@ jobs:
 
       - name: Run 职场观察
         run: python zdowmr.py
+
+      - name: Run 数码前沿
+        run: python womdtb.py
