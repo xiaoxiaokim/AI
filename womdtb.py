@@ -298,8 +298,8 @@ def generate_article(topic, history):
     style = random.choice(ARTICLE_STYLES)
     structure = random.choice(ARTICLE_STRUCTURES)
 
-    min_length = random.randint(1200, 1600)
-    max_length = random.randint(1800, 2600)
+    min_length = random.randint(1000, 1600)
+    max_length = random.randint(1000, 1500)
 
     prompt = f"""
 你是一名专业的数码科技网站编辑，负责为中文科技网站《数码前沿》撰写原创文章。
