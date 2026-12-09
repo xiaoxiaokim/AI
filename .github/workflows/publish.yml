@@ -1,1 +1,35 @@
 
+name: Run Three Python Scripts
+
+on:
+  workflow_dispatch:
+
+  repository_dispatch:
+    types:
+      - run-publish
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run 搜锐网
+        run: python srwzy.py
+
+      - name: Run 智域科技
+        run: python trvaq.py
+
+      - name: Run 数创建站
+        run: python scjutuan.py
