@@ -3,6 +3,7 @@ name: Run Three Python Scripts
 
 on:
   workflow_dispatch:
+
   repository_dispatch:
     types:
       - run-publish
@@ -22,7 +23,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install groq requests
+        run: pip install -r requirements.txt
 
       - name: Run 搜锐网
         run: python srwzy.py
