@@ -27,15 +27,19 @@ jobs:
 
       - name: Run 搜锐网
         run: python srwzy.py
+        continue-on-error: true
 
       - name: Run 数创建站
         run: python scjutuan.py
+        continue-on-error: true
 
       - name: Run 职场观察
         run: python zdowmr.py
+        continue-on-error: true
 
       - name: Run 数码前沿
         run: python womdtb.py
+        continue-on-error: true
 
       - name: Run 智域科技
         run: python trvaq.py
