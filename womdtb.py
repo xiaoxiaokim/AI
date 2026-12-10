@@ -16,7 +16,7 @@ SITE_DOMAIN = "womdtb.cn"
 
 API_URL = "https://womdtb.cn/api/article.php"
 
-GROQ_API_KEY = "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"
+GROQ_API_KEY = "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"
 API_KEY = "123456lll"
 
 MODEL = "openai/gpt-oss-120b"
