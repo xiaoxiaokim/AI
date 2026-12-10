@@ -20,7 +20,7 @@ from groq import Groq
 SITE_NAME = "搜锐网"
 SITE_DOMAIN = "srwzy.cn"
 
-API_URL = "https://srwzy.cn/api/article.php"
+API_URL = "https://ztzt.asia/api/article.php"
 API_KEY = "123456lll"
 
 # True = 生成后自动发布
